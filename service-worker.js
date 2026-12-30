@@ -1,5 +1,5 @@
 const RELEASE = Object.freeze({
-  version: '2026.08.02.1',
+  version: '2026.12.30.1',
   type: 'app',
   cities: []
 });

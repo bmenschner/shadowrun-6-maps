@@ -301,10 +301,11 @@
     .boundary-key .key-outskirts { height: 0; border-top: 2px dashed var(--amber); }
     .boundary-key .key-neighborhood { height: 0; border-top: 2px dotted var(--cyan); }
     .leaflet-container { font-family: inherit; }
-    .cyber-tiles { filter: grayscale(.78) invert(.92) sepia(.58) hue-rotate(116deg) saturate(1.25) brightness(.72) contrast(1.48); }
+    .cyber-tiles { filter: grayscale(.78) invert(1) hue-rotate(180deg) brightness(1.08) contrast(1.1); }
+    .map-wrap.osm-detail::after { display: none; }
+    .osm-detail :is(.leaflet-status-pane, .leaflet-security-pane, .leaflet-corporate-pane, .leaflet-special-pane) { opacity: .7; }
     .official-tiles { filter: grayscale(.76) invert(.9) sepia(.56) hue-rotate(120deg) saturate(1.2) brightness(.7) contrast(1.42); }
     .offline-overview { backface-visibility: hidden; }
-    .street-label-tiles { filter: brightness(1.18) contrast(1.24) drop-shadow(0 0 1px rgba(0,0,0,.92)); }
     .sr-point { filter: drop-shadow(0 0 4px #40f8dd); }
     .sr-city-boundary { filter: drop-shadow(0 0 5px rgba(64,248,221,.68)); }
     .sr-corporate-zone { filter: drop-shadow(0 0 5px rgba(245,240,106,.32)); }
@@ -415,9 +416,8 @@
     :root[data-theme="light"] .boundary-key .key-foreign { border-color: #14749b; background: rgba(20,116,155,.14); }
     :root[data-theme="light"] .boundary-key .key-military { border-color: #4f7d32; background: repeating-linear-gradient(135deg,rgba(79,125,50,.17) 0 4px,transparent 4px 8px); }
     :root[data-theme="light"] .boundary-key .key-underground { border-color: #7d4fa4; background: rgba(125,79,164,.14); }
-    :root[data-theme="light"] .cyber-tiles { filter: grayscale(.84) sepia(.08) saturate(.72) brightness(1.07) contrast(.9); }
+    :root[data-theme="light"] .cyber-tiles { filter: grayscale(.76) contrast(1.16); }
     :root[data-theme="light"] .official-tiles { filter: grayscale(.55) saturate(.72) brightness(1.04) contrast(.92); }
-    :root[data-theme="light"] .street-label-tiles { filter: contrast(1.14) drop-shadow(0 0 1px rgba(255,255,255,.92)); }
     :root[data-theme="light"] .sr-point { filter: drop-shadow(0 0 2px rgba(20,38,44,.45)); }
     :root[data-theme="light"] .sr-city-boundary,
     :root[data-theme="light"] .sr-corporate-zone,
@@ -668,7 +668,7 @@
 
           <h3>Kartendaten</h3>
           <p>Kartendaten: © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap-Mitwirkende</a>, veröffentlicht unter der Open Database License (ODbL).</p>
-          <p>Die Online-Basiskarten und Straßenbeschriftungen werden durch <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a> dargestellt. Die interaktive Kartendarstellung verwendet <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a>, veröffentlicht unter der BSD-2-Clause-Lizenz.</p>
+          <p>Die Online-Straßenkarte einschließlich der Straßennamen kommt von OpenStreetMap. Für Berlin steht zusätzlich die amtliche Übersichtskarte ÜK50 zur Verfügung. Die interaktive Kartendarstellung verwendet <a href="https://leafletjs.com/" target="_blank" rel="noopener noreferrer">Leaflet</a>, veröffentlicht unter der BSD-2-Clause-Lizenz.</p>
           <p id="boundary-source-legal">Die Quellen der verwendeten Grenzgrundlagen werden abhängig von der ausgewählten Stadt oder Region ausgewiesen.</p>
 
           <h3>Datenschutz und anonyme Nutzungsstatistik</h3>
@@ -1130,7 +1130,7 @@
           outskirts: '#ffad31', corporate: '#f5f06a', city: '#40f8dd', barrens: '#ff5d3a',
           foreign: '#52c7ff', military: '#8ee36b', underground: '#d68cff', mask: '#010308', maskOpacity: .72,
           status: { magenta: '#ff16a4', grau: '#4b515d', orange: '#ffa326' },
-          statusOpacity: { magenta: .09, grau: .14, orange: .09 }, labels: 'dark_only_labels'
+          statusOpacity: { magenta: .09, grau: .14, orange: .09 }
         },
         light: {
           categories: {
@@ -1145,7 +1145,7 @@
           outskirts: '#ce6e16', corporate: '#d99600', city: '#174b5f', barrens: '#bd3d25',
           foreign: '#14749b', military: '#4f7d32', underground: '#7d4fa4', mask: '#d8ddda', maskOpacity: .58,
           status: { magenta: '#b11267', grau: '#505154', orange: '#efa51a' },
-          statusOpacity: { magenta: .2, grau: .18, orange: .24 }, labels: 'light_only_labels'
+          statusOpacity: { magenta: .2, grau: .18, orange: .24 }
         }
       };
       const themePalette = () => themePalettes[currentTheme];
@@ -1466,27 +1466,26 @@
       });
       document.getElementById('map-report-cancel').addEventListener('click', cancelReportMapMode);
       map.createPane('offlineBasePane'); map.getPane('offlineBasePane').style.zIndex = 150;
-      map.createPane('streetLabelPane'); map.getPane('streetLabelPane').style.zIndex = 397; map.getPane('streetLabelPane').style.pointerEvents = 'none';
       const offlineOverview = OFFLINE_BASE ? L.imageOverlay(OFFLINE_BASE, DATA.overlayBounds, {
         pane: 'offlineBasePane', opacity: .9, interactive: false, className: 'offline-overview'
       }) : null;
       const street = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        // Leaflet shifts Retina tile requests up by one zoom level and lowers
-        // maxZoom by one. These paired limits keep map zoom 20 reachable while
-        // ensuring that OSM is never queried above its native zoom 19.
-        maxNativeZoom: L.Browser.retina ? 18 : 19,
-        maxZoom: L.Browser.retina ? 21 : 20,
-        detectRetina: true,
+        // Keep embedded street names at full CSS size on high-DPI screens.
+        // At zoom 20 Leaflet scales the last native OSM tiles (zoom 19).
+        maxNativeZoom: 19,
+        maxZoom: 20,
         className: 'cyber-tiles',
         attribution: 'Kartendaten &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a>-Mitwirkende'
       });
+      const mapWrap = mapEl.closest('.map-wrap');
+      function syncStreetDetail() {
+        mapWrap.classList.toggle('osm-detail', map.hasLayer(street) && map.getZoom() >= 15);
+      }
+      street.on('add remove', syncStreetDetail);
+      map.on('zoomend', syncStreetDetail);
       const official = L.tileLayer.wms('https://gdi.berlin.de/services/wms/uek50', {
         layers: 'a_uek50_10', format: 'image/png', transparent: false, version: '1.3.0',
         maxZoom: 17, className: 'official-tiles', attribution: 'ÜK50 &copy; Senatsverwaltung für Stadtentwicklung, Bauen und Wohnen Berlin'
-      });
-      const streetLabels = L.tileLayer(`https://{s}.basemaps.cartocdn.com/${themePalette().labels}/{z}/{x}/{y}{r}.png`, {
-        pane: 'streetLabelPane', subdomains: 'abcd', maxZoom: 20, className: 'street-label-tiles',
-        attribution: 'Darstellung &copy; <a href="https://carto.com/attributions" target="_blank" rel="noopener noreferrer">CARTO</a>'
       });
       map.createPane('statusPane'); map.getPane('statusPane').style.zIndex = 370;
       map.createPane('securityPane'); map.getPane('securityPane').style.zIndex = 374;
@@ -1771,7 +1770,7 @@
         editionByLayer.set(layer, edition);
         if (activeEditions.has(edition)) layer.addTo(map);
       });
-      const overlays = { 'Straßennamen verstärkt': streetLabels };
+      const overlays = {};
       if (anarchoAreas.getLayers().length) overlays['Gebietsstatus · Anarcho'] = anarchoAreas;
       if (corporateAreas.getLayers().length) overlays['Gebiet · Konzern (EXTER)'] = corporateAreas;
       if (normalAreas.getLayers().length) overlays['Gebiet · Normal / Stadt / ADL'] = normalAreas;
@@ -1819,15 +1818,13 @@
         }
       };
       let activeOnlineBase = street;
-      let labelsWanted = true;
-      let switchingMapMode = false;
       let interfaceReady = false;
 
       function syncNetworkLayerControls() {
         const disabled = activeMapMode === 'offline';
         window.requestAnimationFrame(() => {
           layerControl.getContainer().querySelectorAll('label').forEach(label => {
-            const networkLayer = /Straßenkarte \(OSM\)|Amtliche Berlin-Karte ÜK50|Straßennamen verstärkt/.test(label.textContent || '');
+            const networkLayer = /Straßenkarte \(OSM\)|Amtliche Berlin-Karte ÜK50/.test(label.textContent || '');
             if (!networkLayer) return;
             label.classList.toggle('network-layer-disabled', disabled);
             const input = label.querySelector('input');
@@ -1864,18 +1861,14 @@
         }
         const hasConnection = navigator.onLine !== false;
         activeMapMode = offlineOverview && (requestedMapMode === 'offline' || !hasConnection) ? 'offline' : 'online';
-        switchingMapMode = true;
         map.removeLayer(street);
         map.removeLayer(official);
-        map.removeLayer(streetLabels);
         if (offlineOverview) map.removeLayer(offlineOverview);
         if (activeMapMode === 'offline') {
           offlineOverview.addTo(map);
         } else {
           activeOnlineBase.addTo(map);
-          if (labelsWanted) streetLabels.addTo(map);
         }
-        switchingMapMode = false;
         syncMapModeButtons(activeMapMode === 'offline' && requestedMapMode === 'online' ? 'Offline – Verbindung unterbrochen; Online wird automatisch wiederhergestellt.' : '');
         syncAnalyticsPreference();
         if (activeMapMode === 'online') {
@@ -1901,9 +1894,7 @@
           rebuildPersonRelationMarkers();
           populateCategories();
           applyFilters();
-          return;
         }
-        if (event.layer === streetLabels && !switchingMapMode) labelsWanted = true;
       });
       map.on('overlayremove', event => {
         if (editionByLayer.has(event.layer)) {
@@ -1913,9 +1904,7 @@
           rebuildPersonRelationMarkers();
           populateCategories();
           applyFilters();
-          return;
         }
-        if (event.layer === streetLabels && !switchingMapMode) labelsWanted = false;
       });
       document.getElementById('map-mode-offline').disabled = !HAS_OFFLINE_BASE;
       setMapMode(requestedMapMode, { persist: false, automatic: true });
@@ -1948,7 +1937,6 @@
         }
         syncThemeButton();
         syncSupportCoffeeImage();
-        streetLabels.setUrl(`https://{s}.basemaps.cartocdn.com/${themePalette().labels}/{z}/{x}/{y}{r}.png`);
         anarchoAreas.setStyle(areaStatusStyle);
         normalAreas.setStyle(areaStatusStyle);
         barrensAreas.setStyle(securityStyle);
